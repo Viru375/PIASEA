@@ -1,0 +1,21 @@
+# KERNEL PRECEDENCE SPECIFICATION (IMMUTABLE REFERENCE MANIFEST)
+# Executed by rule_engine/conflict_resolver.py; cannot be weakened by workspace rules.
+
+precedence_version: "0.2.1"
+security_tier_rank:
+  NITYA_SECURITY: 3
+  CAPABILITY_GATE: 2
+  POLICY_STANDARD: 1
+
+intra_tier_precedence:
+  - "APAVADA overrides UTSARGA only when strict proper-subset subsumption is statically proven."
+  - "Equal-tier, equal-target overlapping mutating rules without APAVADA edge FAIL CLOSED at compile time."
+  - "Rules with disjoint effect_target.target_attribute execute deterministically as DISJOINT_COMMUTATIVE."
+
+phase_stratification:
+  PHASE_1_SAPADASAPTADHYAYI:
+    mode: "bounded_fixpoint"
+    cycle_detection: "state_hash_seen_set"
+  PHASE_2_TRIPADI_LINEAR:
+    mode: "strict_linear_order_index"
+    feedback: "bounded_outer_loop_diagnostics_only"

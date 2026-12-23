@@ -1,0 +1,65 @@
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "utsarga_defaults"
+  description: "Broad UTSARGA default rules over tool dispatch and code invariants."
+
+rules:
+  - schema_version: "0.2.1"
+    id: UTSARGA-SANDBOX-DEFAULT
+    enabled: true
+    kind: VIDHI
+    role: UTSARGA
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_TOOL_DISPATCH
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: TOOL_ARG
+      target_attribute: "run_command.BypassSandbox"
+      mutates: true
+    condition:
+      atom:
+        kind: FACT_EQ
+        field: "tool.name"
+        value: "run_command"
+    action:
+      op: SET_TOOL_ARG
+      params:
+        BypassSandbox: false
+    provenance:
+      rationale: "Default baseline: run_command executes inside sandbox unless a validated CAPABILITY_GATE apavāda applies."
+      paninian_inspiration: "utsarga (general rule, e.g., 3.2.1)."
+
+  - schema_version: "0.2.1"
+    id: UTSARGA-OFFLOAD-IO
+    enabled: true
+    kind: VIDHI
+    role: UTSARGA
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_EDIT
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: CODE_AST
+      target_attribute: "kotlin.dispatcher_policy"
+      mutates: true
+    condition:
+      all_of:
+        - atom:
+            kind: SAMJNA_HAS
+            tag: "BlockingOrVpnIO"
+        - not:
+            atom:
+              kind: FACT_IN
+              field: "ast.enclosing_dispatcher"
+              values: ["Dispatchers.IO"]
+    action:
+      op: REQUIRE_CODE_INVARIANT
+      params:
+        wrapper: "withContext(Dispatchers.IO)"
+        fail_on_violation: true
+    provenance:
+      rationale: "Require blocking/VPN I/O calls to execute on Dispatchers.IO by default."
+      paninian_inspiration: "utsarga baseline rule."

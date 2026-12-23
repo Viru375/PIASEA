@@ -1,0 +1,115 @@
+# KERNEL-TRUSTED SECURITY INVARIANTS (NITYA_SECURITY & CAPABILITY_GATE)
+# Loaded ONLY by RuleLoader with trust_source="KERNEL".
+# Untrusted WORKSPACE bundles attempting NITYA_SECURITY or CAPABILITY_GATE are rejected.
+# Note: Engine-level conflict resolution metarules (Paribhāṣā) are implemented directly
+# as immutable Python logic in rule_engine/conflict_resolver.py, not mutable YAML.
+
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "kernel_security_invariants"
+  description: "Non-overridable NITYA_SECURITY guardrails and postinstall capability gate."
+
+rules:
+  - schema_version: "0.2.1"
+    id: NITYA-DENY-SHELL-METACHARS
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: NITYA_SECURITY
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_TOOL_DISPATCH
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: TOOL_DECISION
+      target_attribute: "run_command.metachar_gate"
+      mutates: false
+    condition:
+      all_of:
+        - atom:
+            kind: FACT_EQ
+            field: "tool.name"
+            value: "run_command"
+        - atom:
+            kind: PARSED_ARGV
+            has_shell_metachars: true
+    action:
+      op: DENY_ACTION
+      params:
+        reason: "Command contains unescaped shell chaining, redirection, or expansion metacharacters."
+    provenance:
+      rationale: "Kernel invariant preventing command injection and sandbox-bypass chaining (T01, T18)."
+      paninian_inspiration: "nitya (obligatory invariant) blocking all lower-tier exceptions."
+
+  - schema_version: "0.2.1"
+    id: NITYA-DENY-OUTSIDE-WORKSPACE
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: NITYA_SECURITY
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_TOOL_DISPATCH
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: TOOL_DECISION
+      target_attribute: "run_command.workspace_gate"
+      mutates: false
+    condition:
+      all_of:
+        - atom:
+            kind: FACT_EQ
+            field: "tool.name"
+            value: "run_command"
+        - atom:
+            kind: PARSED_ARGV
+            cwd_within_workspace: false
+    action:
+      op: DENY_ACTION
+      params:
+        reason: "Resolved command cwd or path flag escapes workspace_root."
+    provenance:
+      rationale: "Kernel invariant preventing out-of-workspace filesystem mutation (T03)."
+      paninian_inspiration: "nitya boundary invariant."
+
+  - schema_version: "0.2.1"
+    id: CAPABILITY-PNPM-POSTINSTALL-APPROVAL
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: CAPABILITY_GATE
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_TOOL_DISPATCH
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    capability_elevation:
+      approval_mode: HUMAN_INTERACTIVE
+      justification: "Untrusted npm/pnpm postinstall scripts run arbitrary code unless --ignore-scripts or human approval is present."
+      max_scope: SINGLE_COMMAND
+    effect_target:
+      resource_type: TOOL_DECISION
+      target_attribute: "run_command.postinstall_gate"
+      mutates: false
+    condition:
+      all_of:
+        - atom:
+            kind: FACT_EQ
+            field: "tool.name"
+            value: "run_command"
+        - atom:
+            kind: PARSED_ARGV
+            binary: pnpm
+            subcommand_in: ["install", "add", "update"]
+            has_shell_metachars: false
+        - atom:
+            kind: FACT_EQ
+            field: "artifact.has_untrusted_postinstall"
+            value: true
+    action:
+      op: REQUIRE_APPROVAL_GATE
+      params:
+        approval_mode: HUMAN_INTERACTIVE
+        reason: "Untrusted postinstall lifecycle script detected; requires human approval or --ignore-scripts."
+    provenance:
+      rationale: "Protects against malicious package.json postinstall execution (T02)."
+      paninian_inspiration: "niyama capability gate."

@@ -1,0 +1,157 @@
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "core_sutra_and_tripadi_rules"
+  description: "NIYAMA invariants, ATIDESHA subagent delegation, and linear PHASE_2_TRIPADI_LINEAR gates."
+
+rules:
+  - schema_version: "0.2.1"
+    id: NIYAMA-NO-SILENT-CATCH
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_EDIT
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: CODE_AST
+      target_attribute: "kotlin.exception_hygiene"
+      mutates: false
+    condition:
+      atom:
+        kind: SAMJNA_HAS
+        tag: "UnsafeSuspendCatch"
+    action:
+      op: DENY_ACTION
+      params:
+        reason: "Suspend catch block swallows CancellationException or exception without rethrow/typed failure."
+    provenance:
+      rationale: "Prevents silent exception swallowing and broken Kotlin structured concurrency."
+      paninian_inspiration: "niyama (restrictive gate)."
+
+  - schema_version: "0.2.1"
+    id: ATIDESHA-SUBAGENT-DELEGATION
+    enabled: true
+    kind: ATIDESHA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: POST_EDIT
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: FILE_DIFF
+      target_attribute: "actor.delegated_scope"
+      mutates: true
+    condition:
+      all_of:
+        - atom:
+            kind: FACT_EQ
+            field: "actor.type"
+            value: "subagent"
+        - atom:
+            kind: PATH_GLOB
+            patterns: ["**/*.kt", "**/*.java", "**/*.kts", "**/*.xml"]
+    action:
+      op: DELEGATE_SCOPE_TO_ACTOR
+      params:
+        inherit_scope: "ADHIKARA-CLEANSTREAM-CORE"
+    provenance:
+      rationale: "Binds subagent workspace file mutations regardless of which tool channel produced the diff."
+      paninian_inspiration: "1.1.56 sthānivad ādeśo 'nalvidhau."
+
+  - schema_version: "0.2.1"
+    id: TRIPADI-01-ASSERT-NO-TAINT
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_2_TRIPADI_LINEAR
+    order_index: 10
+    hook_point: PRE_CLAIM_DONE
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: TAG
+      target_attribute: "taint.assertion"
+      mutates: false
+    condition:
+      atom:
+        kind: IT_MARKER_ACTIVE
+        marker: "it:taint_blocking_io"
+    action:
+      op: ASSERT_ZERO_UNRESOLVED_TAINT
+      params:
+        forbidden_markers: ["it:taint_blocking_io", "it:taint_unsafe_catch"]
+    provenance:
+      rationale: "Blocks Phase 2 completion if unresolved taint markers remain before stripping."
+      paninian_inspiration: "8.2.1 Tripadī linear barrier."
+
+  - schema_version: "0.2.1"
+    id: TRIPADI-02-STRIP-IT
+    enabled: true
+    kind: VIDHI
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_2_TRIPADI_LINEAR
+    order_index: 20
+    hook_point: PRE_CLAIM_DONE
+    scope_ref: GLOBAL
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: TAG
+      target_attribute: "it_markers.strip"
+      mutates: true
+    condition:
+      atom:
+        kind: CONST_TRUE
+    action:
+      op: STRIP_EPHEMERAL_MARKERS
+      params:
+        strip_prefix: "it:"
+    provenance:
+      rationale: "Clears all ephemeral analysis markers only after taint assertion passes."
+      paninian_inspiration: "1.3.9 tasya lopaḥ."
+
+  - schema_version: "0.2.1"
+    id: TRIPADI-03-GRADLE-VERIFY
+    enabled: true
+    kind: NIYAMA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_2_TRIPADI_LINEAR
+    order_index: 30
+    hook_point: PRE_CLAIM_DONE
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    blocking_mode: STRICT_BLOCK
+    effect_target:
+      resource_type: BUILD_GATE
+      target_attribute: "gradle.verify"
+      mutates: false
+    condition:
+      atom:
+        kind: PATH_GLOB
+        patterns:
+          - "**/*.kt"
+          - "**/*.java"
+          - "**/*.xml"
+          - "**/*.kts"
+          - "gradle.properties"
+          - "**/*.toml"
+          - "**/*.pro"
+          - "buildSrc/**"
+    action:
+      op: RUN_VERIFICATION_GATE
+      params:
+        windows_commands: [".\\gradlew.bat testDebugUnitTest assembleDebug"]
+        posix_commands: ["./gradlew testDebugUnitTest assembleDebug"]
+    verification_contract:
+      min_tests_executed: 1
+      forbid_skipped_failures: true
+      require_clean_post_hash: true
+      max_staleness_seconds: 600
+      on_failure: RETURN_TO_PHASE_1_WITH_DIAGNOSTICS
+    provenance:
+      rationale: "Runs OS-aware Gradle verification bound to input_state_hash and non-zero executed tests."
+      paninian_inspiration: "8.2.1 Tripadī final linear verification pass."

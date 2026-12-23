@@ -1,0 +1,31 @@
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "adhikara_cleanstream"
+  description: "Explicit ADHIKARA scope envelopes (replacing implicit svarita markers)."
+
+rules:
+  - schema_version: "0.2.1"
+    id: ADHIKARA-CLEANSTREAM-CORE
+    enabled: true
+    kind: ADHIKARA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: SCOPE_BINDING
+    scope_ref: GLOBAL
+    effect_target:
+      resource_type: SCOPE_ENVELOPE
+      target_attribute: "scope.cleanstream"
+      mutates: false
+    condition:
+      atom:
+        kind: FACT_EQ
+        field: "workspace.name"
+        value: "CleanStream"
+    action:
+      op: DEFINE_SCOPE_ENVELOPE
+      params:
+        description: "Governs rules referencing ADHIKARA-CLEANSTREAM-CORE via unidirectional scope_ref."
+    provenance:
+      rationale: "Provides explicit, machine-checked workspace scoping analogous to Pāṇinian adhikāra."
+      paninian_inspiration: "1.3.11 svaritenādhikāraḥ (made explicit instead of pitch-marked)."

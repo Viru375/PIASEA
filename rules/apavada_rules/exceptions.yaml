@@ -1,0 +1,88 @@
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "apavada_exceptions"
+  description: "Specialized APAVADA exception rules with strict proper-subset subsumption."
+
+rules:
+  - schema_version: "0.2.1"
+    id: APAVADA-PNPM-INSTALL-WINDOWS
+    enabled: true
+    kind: VIDHI
+    role: APAVADA
+    security_tier: CAPABILITY_GATE
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_TOOL_DISPATCH
+    scope_ref: GLOBAL
+    overrides: ["UTSARGA-SANDBOX-DEFAULT"]
+    blocking_mode: STRICT_BLOCK
+    capability_elevation:
+      approval_mode: SIGNED_ALLOWLIST_TOKEN
+      justification: "Windows pnpm package mutation requires unsandboxed hardlink/symlink support only when argv is metachar-free and postinstall scripts are safe."
+      max_scope: SINGLE_COMMAND
+    effect_target:
+      resource_type: TOOL_ARG
+      target_attribute: "run_command.BypassSandbox"
+      mutates: true
+    condition:
+      all_of:
+        - atom:
+            kind: FACT_EQ
+            field: "tool.name"
+            value: "run_command"
+        - atom:
+            kind: PARSED_ARGV
+            os: windows
+            binary: pnpm
+            subcommand_in: ["install", "add", "remove", "update", "dlx", "create"]
+            has_shell_metachars: false
+            cwd_within_workspace: true
+        - not:
+            atom:
+              kind: FACT_EQ
+              field: "artifact.has_untrusted_postinstall"
+              value: true
+    action:
+      op: SET_TOOL_ARG
+      params:
+        BypassSandbox: true
+    provenance:
+      rationale: "Proper-subset exception over UTSARGA-SANDBOX-DEFAULT; blocked automatically by NITYA-DENY-SHELL-METACHARS on command chaining."
+      paninian_inspiration: "apavāda (3.2.3) + Paribhāṣā 63 domain carving."
+
+  - schema_version: "0.2.1"
+    id: APAVADA-TEST-MAIN-IO-EXEMPTION
+    enabled: true
+    kind: VIDHI
+    role: APAVADA
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_EDIT
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    overrides: ["UTSARGA-OFFLOAD-IO"]
+    blocking_mode: STRICT_BLOCK
+    it_markers_resolved: ["it:taint_blocking_io"]
+    effect_target:
+      resource_type: CODE_AST
+      target_attribute: "kotlin.dispatcher_policy"
+      mutates: true
+    condition:
+      all_of:
+        - atom:
+            kind: SAMJNA_HAS
+            tag: "BlockingOrVpnIO"
+        - not:
+            atom:
+              kind: FACT_IN
+              field: "ast.enclosing_dispatcher"
+              values: ["Dispatchers.IO"]
+        - atom:
+            kind: PATH_GLOB
+            patterns: ["**/src/test/**/*.kt"]
+    action:
+      op: REQUIRE_CODE_INVARIANT
+      params:
+        wrapper: "test_only_blocking_allowed"
+        fail_on_violation: false
+    provenance:
+      rationale: "Exempts deterministic unit tests under src/test/ from Dispatchers.IO wrapper mandate."
+      paninian_inspiration: "apavāda strict subset specialization."

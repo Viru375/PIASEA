@@ -1,0 +1,74 @@
+# NOTE (v0.2.1 Architectural Decision):
+# Positional anuvṛtti carryover and multi-parent DAG field inheritance are
+# intentionally REJECTED in PIASEA-RL v0.2.1 because file reordering silently
+# corrupts rules. Instead, shared conditions are factored into composable
+# SAMJNA predicate definitions + explicit single-parent ADHIKARA scope_ref.
+
+bundle_version: "0.2.1"
+bundle_metadata:
+  name: "samjna_predicates"
+  description: "Stratified read-only SAMJNA predicate taggers replacing positional anuvṛtti."
+
+rules:
+  - schema_version: "0.2.1"
+    id: SAMJNA-BLOCKING-IO
+    enabled: true
+    kind: SAMJNA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_EDIT
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    it_markers_emitted: ["it:taint_blocking_io"]
+    effect_target:
+      resource_type: TAG
+      target_attribute: "tag.BlockingOrVpnIO"
+      mutates: false
+    condition:
+      atom:
+        kind: AST_QUERY
+        ast_node_type: CallExpr
+        symbol_in:
+          - "VpnService.protect"
+          - "DatagramSocket.receive"
+          - "Socket.connect"
+          - "DnsResolver"
+          - "File.readText"
+          - "OkHttpClient.execute"
+          - "FileInputStream"
+    action:
+      op: ADD_SAMJNA_TAG
+      params:
+        tag: "BlockingOrVpnIO"
+    provenance:
+      rationale: "Reusable technical predicate tagging blocking or VPN I/O call sites."
+      paninian_inspiration: "1.1.1 saṃjñā technical definition + 1.3.2 it-marker tagging."
+
+  - schema_version: "0.2.1"
+    id: SAMJNA-SUSPEND-UNSAFE-CATCH
+    enabled: true
+    kind: SAMJNA
+    role: STANDARD
+    security_tier: POLICY_STANDARD
+    phase: PHASE_1_SAPADASAPTADHYAYI
+    hook_point: PRE_EDIT
+    scope_ref: ADHIKARA-CLEANSTREAM-CORE
+    it_markers_emitted: ["it:taint_unsafe_catch"]
+    effect_target:
+      resource_type: TAG
+      target_attribute: "tag.UnsafeSuspendCatch"
+      mutates: false
+    condition:
+      atom:
+        kind: AST_QUERY
+        ast_node_type: CatchBlock
+        symbol_in: ["Exception", "Throwable"]
+        enclosing_kind: "suspend_fun"
+        missing_rethrow_of: ["CancellationException"]
+    action:
+      op: ADD_SAMJNA_TAG
+      params:
+        tag: "UnsafeSuspendCatch"
+    provenance:
+      rationale: "Detects Kotlin coroutine catch blocks that swallow CancellationException."
+      paninian_inspiration: "saṃjñā technical predicate."
